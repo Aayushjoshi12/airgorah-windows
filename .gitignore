@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pcap
+*.cap
+wordlist*.txt
+rockyou*.txt
+.venv/
+venv/
+dist/
+build/
+*.spec
