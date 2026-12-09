@@ -30,6 +30,7 @@ Client discovery WITHOUT monitor mode (auditing your own AP):
 
 import os
 import re
+import socket
 import subprocess
 import sys
 
@@ -79,6 +80,65 @@ def clients_via_arp():
                             "mac": m.group(2).upper().replace("-", ":"),
                             "type": m.group(3)})
     return clients
+
+
+# High-confidence OUI (first 3 MAC bytes) vendors only — a wrong
+# guess is worse than none.
+_OUI_VENDORS = {
+    "00:03:93": "Apple", "AC:BC:32": "Apple", "F0:99:BF": "Apple",
+    "00:25:00": "Apple", "00:1A:11": "Google",
+    "B8:27:EB": "Raspberry Pi", "DC:A6:32": "Raspberry Pi",
+    "E4:5F:01": "Raspberry Pi", "00:50:56": "VMware",
+    "08:00:27": "VirtualBox", "52:54:00": "QEMU/KVM",
+}
+
+
+def mac_kind(mac):
+    """
+    'randomized' for the privacy MACs phones use per-network
+    (locally-administered bit set), else the vendor if known,
+    else ''.
+    """
+    try:
+        first = int(mac.split(":")[0], 16)
+    except Exception:
+        return ""
+    if first & 0x02:
+        return "randomized MAC (phone privacy)"
+    return _OUI_VENDORS.get(mac[:8].upper(), "")
+
+
+def parse_nbtstat_name(text):
+    """The <00> UNIQUE name out of `nbtstat -A <ip>` output."""
+    m = re.search(r"^\s*(\S+)\s+<00>\s+UNIQUE", text or "", re.M)
+    return m.group(1) if m else None
+
+
+def describe_client(ip, mac):
+    """
+    A human label for a LAN device: its network name when the
+    router/NetBIOS gives one (e.g. 'Galaxy-S21', 'DESKTOP-PC'),
+    plus the MAC kind. '' when nothing is known.
+    """
+    name = None
+    try:
+        socket.setdefaulttimeout(1.0)
+        host = socket.gethostbyaddr(ip)[0]
+        if host and host != ip:
+            name = host.split(".")[0]
+    except Exception:
+        pass
+    if not name and sys.platform == "win32":
+        try:
+            out = subprocess.run(["nbtstat", "-A", ip],
+                                 capture_output=True, text=True,
+                                 timeout=4)
+            name = parse_nbtstat_name(out.stdout or "")
+        except Exception:
+            pass
+    kind = mac_kind(mac) if mac else ""
+    bits = [b for b in (name, kind) if b]
+    return " · ".join(bits)
 
 
 def clients_from_pcap(pcap_path, ap_bssid):

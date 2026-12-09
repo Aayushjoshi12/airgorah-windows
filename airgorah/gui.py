@@ -68,7 +68,7 @@ class App(tk.Tk):
         self.selected_client = None
         self.all_aps = []
         self._stop_capture = None
-        self._stop_netcut = None
+        self._netcut_session = None
         self._sort_state = {}
         self._build()
         self.refresh_caps()
@@ -159,15 +159,19 @@ class App(tk.Tk):
         self.btn_netcut = ttk.Button(mid, text="Cut net (no adapter)",
                                      command=self.toggle_netcut)
         self.btn_netcut.pack(side="right", padx=6)
+        ttk.Button(mid, text="Restore all",
+                   command=self.netcut_restore_all).pack(side="right")
+        self.lbl_cut = ttk.Label(mid, text="", style="Dim.TLabel")
+        self.lbl_cut.pack(side="right", padx=8)
         ttk.Button(mid, text="From capture file…",
                    command=self.clients_from_capture).pack(side="right")
         ttk.Button(mid, text="↻ Your network (ARP)",
                    command=self.do_clients).pack(side="right", padx=6)
 
-        ccols = ("ip", "mac", "type")
+        ccols = ("ip", "mac", "device", "type")
         self.client_table = ttk.Treeview(self, columns=ccols,
                                          show="headings", height=5)
-        for c, w in zip(ccols, (200, 220, 160)):
+        for c, w in zip(ccols, (170, 200, 300, 110)):
             self.client_table.heading(c, text=c.capitalize())
             self.client_table.column(c, width=w)
         self.client_table.pack(fill="x", padx=10)
@@ -308,8 +312,12 @@ class App(tk.Tk):
             except Exception as e:
                 self.log(f"[!] Client list failed: {e}")
                 return
+            # Identify each device (its network name / MAC kind) so
+            # the list shows WHAT it is, not just numbers.
             self.after(0, self._fill_clients,
-                       [(c["ip"], c["mac"], c["type"]) for c in clients])
+                       [(c["ip"], c["mac"],
+                         capture_mod.describe_client(c["ip"], c["mac"]),
+                         c["type"]) for c in clients])
         threading.Thread(target=work, daemon=True).start()
 
     def clients_from_capture(self):
@@ -392,12 +400,18 @@ class App(tk.Tk):
         threading.Thread(target=work, daemon=True).start()
 
     # ---------- netcut: the attack that needs NO extra hardware ----
+    def _netcut(self):
+        if self._netcut_session is None:
+            from . import netcut
+            self._netcut_session = netcut.NetCutSession(log=self.log)
+        return self._netcut_session
+
+    def _netcut_label(self):
+        cuts = self._netcut().targets if self._netcut_session else []
+        self.lbl_cut.configure(
+            text=("Cutting: " + ", ".join(cuts)) if cuts else "")
+
     def toggle_netcut(self):
-        if self._stop_netcut:
-            stop, self._stop_netcut = self._stop_netcut, None
-            self.btn_netcut.configure(text="Cut net (no adapter)")
-            threading.Thread(target=stop, daemon=True).start()
-            return
         if not self.selected_client or not self.selected_client[0]:
             messagebox.showinfo(
                 "Airgorah",
@@ -405,22 +419,35 @@ class App(tk.Tk):
                 "device to cut")
             return
         target_ip = self.selected_client[0]
-        if not messagebox.askokcancel(
-                "Airgorah",
-                f"Cut {target_ip}'s internet?\n\n"
-                "It stays connected to the WiFi but gets no internet "
-                "until you press Stop. Only on your own network."):
-            return
-        from . import netcut
+        session = self._netcut()
 
         def work():
             try:
-                self._stop_netcut = netcut.start_cut(target_ip,
-                                                     log=self.log)
-                self.after(0, lambda: self.btn_netcut.configure(
-                    text="■ Stop cut"))
+                if target_ip in session.targets:
+                    session.remove(target_ip)
+                else:
+                    session.add(target_ip)
             except Exception as e:
                 self.log(f"[!] NetCut failed: {e}")
+            self.after(0, self._netcut_label)
+        if target_ip not in session.targets and not messagebox.askokcancel(
+                "Airgorah",
+                f"Cut {target_ip}'s internet?\n\n"
+                "It stays connected to the WiFi but gets no internet. "
+                "You can cut many devices — select each one and press "
+                "Cut net again. 'Restore all' gives everyone back. "
+                "Only on your own network."):
+            return
+        threading.Thread(target=work, daemon=True).start()
+
+    def netcut_restore_all(self):
+        if not self._netcut_session:
+            return
+        session = self._netcut_session
+
+        def work():
+            session.restore_all()
+            self.after(0, self._netcut_label)
         threading.Thread(target=work, daemon=True).start()
 
     # ---------- decrypt (wordlist / bruteforce, handshake / PMKID) ----------
