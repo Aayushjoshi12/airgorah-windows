@@ -68,6 +68,7 @@ class App(tk.Tk):
         self.selected_client = None
         self.all_aps = []
         self._stop_capture = None
+        self._stop_netcut = None
         self._sort_state = {}
         self._build()
         self.refresh_caps()
@@ -155,6 +156,9 @@ class App(tk.Tk):
         mid.pack(fill="x", padx=10, pady=8)
         tk.Label(mid, text="Clients", bg="#1e1e2e", fg="#cdd6f4",
                  font=("Segoe UI", 12, "bold")).pack(side="left")
+        self.btn_netcut = ttk.Button(mid, text="Cut net (no adapter)",
+                                     command=self.toggle_netcut)
+        self.btn_netcut.pack(side="right", padx=6)
         ttk.Button(mid, text="From capture file…",
                    command=self.clients_from_capture).pack(side="right")
         ttk.Button(mid, text="↻ Your network (ARP)",
@@ -189,6 +193,10 @@ class App(tk.Tk):
 
     def refresh_caps(self):
         caps = capture_mod.capabilities()
+        # NetCut runs over the normal connection — it needs only
+        # Npcap (free software), never the monitor-mode adapter.
+        self.btn_netcut.configure(
+            state="normal" if caps["npcap"] else "disabled")
         if not caps["npcap"]:
             self.status.configure(text="Npcap not found — scanning, client "
                                   "lists and decrypting work; capture/"
@@ -381,6 +389,38 @@ class App(tk.Tk):
                 send_deauth(bssid, client_mac=target, log=self.log)
             except Exception as e:
                 self.log(f"[!] {e}")
+        threading.Thread(target=work, daemon=True).start()
+
+    # ---------- netcut: the attack that needs NO extra hardware ----
+    def toggle_netcut(self):
+        if self._stop_netcut:
+            stop, self._stop_netcut = self._stop_netcut, None
+            self.btn_netcut.configure(text="Cut net (no adapter)")
+            threading.Thread(target=stop, daemon=True).start()
+            return
+        if not self.selected_client or not self.selected_client[0]:
+            messagebox.showinfo(
+                "Airgorah",
+                "First press 'Your network (ARP)', then select the "
+                "device to cut")
+            return
+        target_ip = self.selected_client[0]
+        if not messagebox.askokcancel(
+                "Airgorah",
+                f"Cut {target_ip}'s internet?\n\n"
+                "It stays connected to the WiFi but gets no internet "
+                "until you press Stop. Only on your own network."):
+            return
+        from . import netcut
+
+        def work():
+            try:
+                self._stop_netcut = netcut.start_cut(target_ip,
+                                                     log=self.log)
+                self.after(0, lambda: self.btn_netcut.configure(
+                    text="■ Stop cut"))
+            except Exception as e:
+                self.log(f"[!] NetCut failed: {e}")
         threading.Thread(target=work, daemon=True).start()
 
     # ---------- decrypt (wordlist / bruteforce, handshake / PMKID) ----------
