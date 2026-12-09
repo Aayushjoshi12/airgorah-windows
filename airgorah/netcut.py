@@ -23,19 +23,47 @@ import time
 
 
 def parse_default_gateway(ipconfig_text):
-    """Pull the default gateway IPv4 out of `ipconfig` output."""
-    for line in ipconfig_text.splitlines():
-        m = re.search(r"Default Gateway[^:]*:\s*(\d+\.\d+\.\d+\.\d+)",
-                      line)
-        if m:
-            return m.group(1)
+    """
+    Pull the default gateway IPv4 out of `ipconfig` output.
+
+    Windows quirk: when IPv6 is on, the gateway line shows the IPv6
+    address first and the IPv4 gateway sits alone on the next,
+    indented line — so look at the following lines too, stopping at
+    the next labelled field (the ones with ' . . . :' dots).
+    """
+    lines = ipconfig_text.splitlines()
+    for i, line in enumerate(lines):
+        if "default gateway" not in line.lower():
+            continue
+        for cand in [line] + lines[i + 1:i + 4]:
+            if cand is not line and " . . ." in cand:
+                break
+            m = re.search(r"(\d+\.\d+\.\d+\.\d+)", cand)
+            if m:
+                return m.group(1)
+    return None
+
+
+def parse_route_gateway(route_text):
+    """Fallback: the 0.0.0.0 row of `route print -4`."""
+    for line in route_text.splitlines():
+        parts = line.split()
+        if (len(parts) >= 3 and parts[0] == "0.0.0.0"
+                and parts[1] == "0.0.0.0"
+                and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", parts[2])):
+            return parts[2]
     return None
 
 
 def default_gateway():
     out = subprocess.run(["ipconfig"], capture_output=True, text=True,
                          timeout=15)
-    return parse_default_gateway(out.stdout or "")
+    gw = parse_default_gateway(out.stdout or "")
+    if gw:
+        return gw
+    out = subprocess.run(["route", "print", "-4"], capture_output=True,
+                         text=True, timeout=15)
+    return parse_route_gateway(out.stdout or "")
 
 
 def my_ip_and_mac_for(target_ip):
