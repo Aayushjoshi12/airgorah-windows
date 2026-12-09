@@ -6,7 +6,32 @@ Same idea and feature set as the original Linux project
 MIT), re-implemented in Python (standard library + optional scapy)
 because the original is Rust/GTK4 and Linux-only.
 
-## What it does
+## ⭐ The main tool: `wifi_crack.py`
+
+The cracker is the headline of this repo. One file, no install:
+
+```
+python wifi_crack.py capture.pcap rockyou.txt
+```
+
+It finds **every network in the capture by itself** and attacks
+each handshake/PMKID with:
+
+- **wordlist** — every password in the list
+- **rules** — wordlist + smart mutations (Capitalize, UPPER, leet,
+  `+123`, `+year`, `+!`) — how most real passwords fall
+- **bruteforce** — every combination of a charset + length range
+- **mask** — hashcat-style, e.g. `?l?l?l?l?d?d?d?d`
+- **export** — writes hashcat `.hc22000` hashes for GPU cracking
+- **multi-core** — `--jobs 4` uses all your CPU cores
+
+## The app: capture & scan service
+
+The Airgorah window app is the cracker's helper service: it scans
+networks, lists clients, changes the adapter MAC, and records the
+capture files (`.pcap`) that `wifi_crack.py` eats.
+
+## What the app does
 
 | Original function | Windows status |
 |---|---|
@@ -44,18 +69,11 @@ pip install -r requirements.txt   # only needed for capture/deauth
 python airgorah.py
 ```
 
-## Just want to crack a capture file?
-
-`wifi_crack.py` is a single-file cracker — no app needed. It finds
-**every network** in a capture file by itself and tries the
-wordlist against each one's handshake or PMKID:
+## Cracker — one network only
 
 ```
-python wifi_crack.py capture.pcap rockyou.txt
+python wifi_crack.py capture.pcap "MyWiFi" AA:BB:CC:DD:EE:FF rockyou.txt
 ```
-
-One network only:
-`python wifi_crack.py capture.pcap "MyWiFi" AA:BB:CC:DD:EE:FF rockyou.txt`
 
 ## Tests
 
