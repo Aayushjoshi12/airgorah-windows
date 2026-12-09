@@ -158,7 +158,7 @@ def extract_handshake(pcap_path, ssid, ap_mac):
         sta = addr2 if addr1 == ap else addr1
         if ap not in (addr1, addr2):
             continue
-        snonce = eapol[13:45]
+        snonce = eapol[17:49]
         mic = eapol[81:97]
         zeroed = bytearray(eapol)
         zeroed[81:97] = b"\x00" * 16
@@ -306,6 +306,6 @@ def pair_anonce(pcap_path, hs: Handshake):
             continue
         key_info = struct.unpack(">H", eapol[5:7])[0]
         if key_info & 0x200:  # Key Ack set -> message 1 or 3, carries ANonce
-            hs.anonce = eapol[13:45]
+            hs.anonce = eapol[17:49]
             return hs
     return None
