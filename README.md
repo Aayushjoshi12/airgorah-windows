@@ -50,6 +50,7 @@ capture files (`.pcap`) that `wifi_crack.py` eats.
 | Capture WPA handshakes **and PMKIDs** | ⚠️ Same monitor-mode requirement; both extract from .pcap |
 | Deauth — broadcast or one selected client | ⚠️ Needs monitor mode + an injection-capable adapter |
 | Decrypt password — **wordlist or bruteforce** (charset + length) | ✅ Pure Python, verified against the IEEE 802.11 test vector |
+| Cut a device's internet on **your own** LAN (NetCut, ARP) | ✅ **No adapter needed** — normal connection + Npcap (free software) |
 | Settings: change adapter MAC address | ✅ Registry method, admin run; restorable |
 | Settings file | ✅ `%APPDATA%\airgorah\config.json` (interface + wordlist remembered) |
 
@@ -58,6 +59,14 @@ capture files (`.pcap`) that `wifi_crack.py` eats.
 Airgorah is designed for testing and discovering flaws in networks
 **you own**. Performing attacks on WiFi networks you do not own is
 illegal in almost all countries. (Same notice as the original.)
+
+## One-click setup
+
+Double-click **`SETUP.bat`** — it checks Python, installs scapy,
+checks Npcap, and opens the app. When the app opens it immediately
+shows **all nearby networks** in the list: select one to capture,
+decrypt, or work on; select a device from your own network's
+client list to NetCut it (no adapter needed).
 
 ## Requirements
 
