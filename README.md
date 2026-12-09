@@ -8,13 +8,18 @@ because the original is Rust/GTK4 and Linux-only.
 
 ## What it does
 
-| Feature | Windows status |
+| Original function | Windows status |
 |---|---|
-| Scan nearby access points (SSID, BSSID, signal, channel, security) | ✅ Works on any Windows laptop (`netsh wlan`) |
-| List clients on **your own** network | ✅ Via the ARP table |
-| Capture WPA handshakes / PMKID | ⚠️ Needs Npcap + a monitor-mode adapter |
-| Deauthentication (your own AP) | ⚠️ Needs monitor mode + an injection-capable adapter |
-| Crack AP password from a captured handshake (dictionary) | ✅ Pure Python, verified against the IEEE 802.11 test vector |
+| Interface picker at launch | ✅ Dropdown of the machine's wireless interfaces |
+| Scan nearby APs (SSID, BSSID, signal, channel, security), sortable | ✅ Any Windows laptop (`netsh wlan`) |
+| Band (2.4/5 GHz) + channel filters | ✅ Applied to the scan results |
+| Clients of the selected AP | ✅ Your network via ARP; any AP passively from a capture file |
+| Save capture to .pcap | ⚠️ Needs Npcap + a monitor-mode adapter |
+| Capture WPA handshakes **and PMKIDs** | ⚠️ Same monitor-mode requirement; both extract from .pcap |
+| Deauth — broadcast or one selected client | ⚠️ Needs monitor mode + an injection-capable adapter |
+| Decrypt password — **wordlist or bruteforce** (charset + length) | ✅ Pure Python, verified against the IEEE 802.11 test vector |
+| Settings: change adapter MAC address | ✅ Registry method, admin run; restorable |
+| Settings file | ✅ `%APPDATA%\airgorah\config.json` (interface + wordlist remembered) |
 
 ## Legal
 
