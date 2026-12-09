@@ -44,11 +44,25 @@ pip install -r requirements.txt   # only needed for capture/deauth
 python airgorah.py
 ```
 
+## Just want to crack a capture file?
+
+`wifi_crack.py` is a single-file cracker — no app needed. It finds
+**every network** in a capture file by itself and tries the
+wordlist against each one's handshake or PMKID:
+
+```
+python wifi_crack.py capture.pcap rockyou.txt
+```
+
+One network only:
+`python wifi_crack.py capture.pcap "MyWiFi" AA:BB:CC:DD:EE:FF rockyou.txt`
+
 ## Tests
 
 ```
 python tests/test_crack.py     # WPA crypto: IEEE spec vector + handshake round-trip
 python tests/test_scanner.py   # netsh output parsing (canned Windows 11 sample)
+python tests/test_endtoend.py  # real-layout pcap: auto-crack via handshake + PMKID
 ```
 
 ## Layout
@@ -58,3 +72,4 @@ python tests/test_scanner.py   # netsh output parsing (canned Windows 11 sample)
 - `airgorah/deauth.py` — deauth bursts (own AP, monitor adapters only)
 - `airgorah/crack.py` — WPA/WPA2-PSK dictionary cracking + pcap handshake extraction
 - `airgorah/gui.py` — the window (tkinter, dark theme like the original)
+- `wifi_crack.py` — standalone whole-file cracker (every network in a .pcap)
