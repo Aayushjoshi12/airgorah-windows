@@ -293,6 +293,11 @@ def mask_gen(mask):
 _TARGETS = None
 
 
+def _init_targets(targets):
+    global _TARGETS
+    _TARGETS = targets
+
+
 def _check_chunk(chunk):
     hits = []
     for word in chunk:
@@ -309,10 +314,9 @@ def crack(targets, candidates, jobs=1, label="candidates"):
     tried = 0
     if jobs and jobs > 1:
         import multiprocessing as mp
-        global _TARGETS
-        _TARGETS = targets
         chunk = []
-        with mp.Pool(jobs) as pool:
+        with mp.Pool(jobs, initializer=_init_targets,
+                     initargs=(targets,)) as pool:
             def gen():
                 for w in candidates:
                     chunk.append(w)

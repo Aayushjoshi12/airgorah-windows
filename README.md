@@ -8,7 +8,14 @@ because the original is Rust/GTK4 and Linux-only.
 
 ## ⭐ The main tool: `wifi_crack.py`
 
-The cracker is the headline of this repo. One file, no install:
+The cracker is the headline of this repo. One file, no install.
+
+**One-click:** put `CRACK.bat`, `wifi_crack.py` and `rockyou.txt`
+in one folder and double-click `CRACK.bat` (or drag a `.pcap`
+file onto it). It asks for anything missing and cracks with smart
+rules on all CPU cores.
+
+From the command line:
 
 ```
 python wifi_crack.py capture.pcap rockyou.txt
