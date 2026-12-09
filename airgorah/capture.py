@@ -115,10 +115,17 @@ def clients_via_arp(sweep=True):
     clients = []
     for line in (out.stdout or "").splitlines():
         m = re.match(r"\s*(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F-]{17})\s+(\w+)", line)
-        if m:
-            clients.append({"ip": m.group(1),
-                            "mac": m.group(2).upper().replace("-", ":"),
-                            "type": m.group(3)})
+        if not m:
+            continue
+        ip = m.group(1)
+        mac = m.group(2).upper().replace("-", ":")
+        # Skip non-devices: broadcast (.255 / FF:FF…), multicast
+        # (224–239.x / 01:00:5E…), link-local noise.
+        if ip.endswith(".255") or mac == "FF:FF:FF:FF:FF:FF":
+            continue
+        if 224 <= int(ip.split(".")[0]) <= 239 or mac.startswith("01:00:5E"):
+            continue
+        clients.append({"ip": ip, "mac": mac, "type": m.group(3)})
     return clients
 
 
