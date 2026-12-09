@@ -41,6 +41,18 @@ Network Destination        Netmask          Gateway       Interface  Metric
 """
 
 
+NBTSTAT = """
+    Node IpAddress: [192.168.1.65] Scope Id: []
+
+           NetBIOS Remote Machine Name Table
+
+       Name               Type         Status
+    ---------------------------------------------
+    DESKTOP-ABC123  <00>  UNIQUE      Registered
+    WORKGROUP       <00>  GROUP       Registered
+"""
+
+
 def test_gateway_parse():
     assert parse_default_gateway(SAMPLE) == "192.168.1.1"
     assert parse_default_gateway(IPV6_FIRST) == "192.168.1.1"
@@ -49,6 +61,18 @@ def test_gateway_parse():
     assert parse_route_gateway("nothing") is None
 
 
+def test_device_identify():
+    from airgorah.capture import mac_kind, parse_nbtstat_name
+    # 1A / 82 / 76 first bytes have the privacy bit set
+    assert "randomized" in mac_kind("1A:FC:67:BF:63:05")
+    assert "randomized" in mac_kind("82:CF:38:28:D5:0E")
+    assert mac_kind("B8:27:EB:00:00:01") == "Raspberry Pi"
+    assert mac_kind("94:BB:43:0A:C5:28") == ""
+    assert parse_nbtstat_name(NBTSTAT) == "DESKTOP-ABC123"
+    assert parse_nbtstat_name("nothing") is None
+
+
 if __name__ == "__main__":
     test_gateway_parse()
-    print("netcut gateway parse OK")
+    test_device_identify()
+    print("netcut gateway parse + device identify OK")
