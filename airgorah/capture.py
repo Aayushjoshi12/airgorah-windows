@@ -64,11 +64,51 @@ def capabilities():
     return caps
 
 
-def clients_via_arp():
+def _own_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except Exception:
+        return None
+    finally:
+        s.close()
+
+
+def ping_sweep():
+    """
+    Ping every address on this machine's /24 so the ARP table
+    fills with ALL live devices, not just ones talked to lately.
+    Best effort, ~2 seconds.
+    """
+    own = _own_ip()
+    if not own:
+        return
+    base = own.rsplit(".", 1)[0]
+    from concurrent.futures import ThreadPoolExecutor
+
+    def ping(i):
+        ip = f"{base}.{i}"
+        if ip == own:
+            return
+        try:
+            subprocess.run(
+                ["ping", "-n", "1", "-w", "120", ip],
+                capture_output=True, timeout=3,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception:
+            pass
+
+    with ThreadPoolExecutor(max_workers=60) as ex:
+        list(ex.map(ping, range(1, 255)))
+
+
+def clients_via_arp(sweep=True):
     """Devices visible to THIS machine: ARP table entries.
-    Returns [{ip, mac, type}]. For your own network this is the
-    practical client list (everything your laptop has talked to,
-    plus broadcast/multicast neighbours it has resolved)."""
+    Returns [{ip, mac, type}]. With sweep (default), the whole
+    subnet is pinged first so quiet devices show up too."""
+    if sweep:
+        ping_sweep()
     out = subprocess.run(["arp", "-a"], capture_output=True, text=True,
                          timeout=15,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

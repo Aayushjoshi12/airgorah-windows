@@ -306,19 +306,35 @@ class App(tk.Tk):
 
     # ---------- clients ----------
     def do_clients(self):
+        self.log("[*] Finding devices on your network…")
+
         def work():
             try:
                 clients = capture_mod.clients_via_arp()
             except Exception as e:
                 self.log(f"[!] Client list failed: {e}")
                 return
-            # Identify each device (its network name / MAC kind) so
-            # the list shows WHAT it is, not just numbers.
+            # Show the list IMMEDIATELY; device names fill in one by
+            # one afterwards (name lookups can take seconds each).
             self.after(0, self._fill_clients,
-                       [(c["ip"], c["mac"],
-                         capture_mod.describe_client(c["ip"], c["mac"]),
-                         c["type"]) for c in clients])
+                       [(c["ip"], c["mac"], "identifying…", c["type"])
+                        for c in clients])
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for c, label in zip(
+                        clients,
+                        ex.map(lambda c: capture_mod.describe_client(
+                            c["ip"], c["mac"]), clients)):
+                    self.after(0, self._set_client_device,
+                               c["ip"], label or "—")
         threading.Thread(target=work, daemon=True).start()
+
+    def _set_client_device(self, ip, label):
+        for item in self.client_table.get_children():
+            vals = self.client_table.item(item, "values")
+            if vals and vals[0] == ip:
+                self.client_table.set(item, "device", label)
+                return
 
     def clients_from_capture(self):
         if not self.selected_ap:
