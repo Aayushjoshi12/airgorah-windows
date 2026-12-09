@@ -5,6 +5,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from airgorah.netcut import (parse_default_gateway,
+                             parse_ipv6_neighbors, parse_link_local,
                              parse_route_gateway)
 
 SAMPLE = """
@@ -72,7 +73,33 @@ def test_device_identify():
     assert parse_nbtstat_name("nothing") is None
 
 
+NEIGHBORS = """
+Interface 12: Wi-Fi
+
+Internet Address                              Physical Address   Type
+----------------------------------------------------------------------
+fe80::1                                       e4-72-9d-13-c3-40  Router
+2405:8e41:1:2::123                            02-84-cc-1c-2a-23  Stale
+fe80::84cc:1cff:fe2a:2300                     02-84-cc-1c-2a-23  Probe
+ff02::1                                       33-33-00-00-00-01  Permanent
+"""
+
+IPCFG6 = """
+   Link-local IPv6 Address . . . . . : fe80::a1b2:c3d4:e5f6:7890%12
+   IPv4 Address. . . . . . . . . . . : 192.168.1.65
+"""
+
+
+def test_ipv6_parse():
+    rows = parse_ipv6_neighbors(NEIGHBORS)
+    assert ("fe80::1", "E4:72:9D:13:C3:40", "Router") in rows
+    assert ("2405:8e41:1:2::123", "02:84:CC:1C:2A:23", "Stale") in rows
+    assert parse_link_local(IPCFG6) == "fe80::a1b2:c3d4:e5f6:7890"
+    assert parse_link_local("nothing") is None
+
+
 if __name__ == "__main__":
     test_gateway_parse()
     test_device_identify()
-    print("netcut gateway parse + device identify OK")
+    test_ipv6_parse()
+    print("netcut gateway parse + device identify + IPv6 parse OK")
