@@ -1,0 +1,4 @@
+# Scanning, the GUI and password cracking need nothing extra
+# (Python 3.10+ standard library only).
+# Monitor-mode capture / deauth additionally need scapy + Npcap:
+scapy>=2.5
