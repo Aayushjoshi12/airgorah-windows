@@ -25,7 +25,7 @@ def test_full_handshake_roundtrip():
     eapol[0] = 2      # EAPOL version
     eapol[1] = 3      # type: key
     eapol[5:7] = (0x010A).to_bytes(2, "big")   # key info: MIC set
-    eapol[13:45] = snonce
+    eapol[17:49] = snonce
     pmk = derive_pmk(password, ssid)
     ptk = derive_ptk(pmk, ap, sta, anonce, snonce)
     mic = compute_mic(ptk, bytes(eapol))
